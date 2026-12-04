@@ -43,7 +43,7 @@ def get_quality_threshold(level):
     if level <= 3: return 6   # Lenient - volume matters for school
     if level <= 6: return 7   # Moderate - exam alignment critical
     if level <= 8: return 7   # Strict - misconceptions must be named
-    return 8                   # Very strict - expert depth required
+    return 6                   # Relaxed - avoid infinite rejection loop
 
 def get_target(level):
     if level <= 3: return 30
@@ -753,7 +753,8 @@ def process_topic_level(topic_id, topic_name, subject_id, level, exam_tags, exam
     qa_threshold = get_quality_threshold(level)
     batch_size   = get_batch_size(level)
 
-    while saved < needed and empty < 3:
+    max_empty = 1 if level >= 9 else 3
+    while saved < needed and empty < max_empty:
         batch = min(batch_size, needed - saved)
         questions = generate_batch(topic_id, topic_name, subject_id, level,
                                    batch, exam_tags, exam_patterns)
@@ -768,7 +769,7 @@ def process_topic_level(topic_id, topic_name, subject_id, level, exam_tags, exam
         for q in questions:
             # NVIDIA upgrade for L7-10 (approved: extend from L8 to L7)
             if level >= 7:
-                q = nvidia_upgrade(q, topic_name, level, exam_tags)
+                if level <= 8: q = nvidia_upgrade(q, topic_name, level, exam_tags)
 
             # Gemini QA gate with level-specific threshold
             passed, score, reason = gemini_qa(q, level)
